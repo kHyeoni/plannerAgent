@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>개인 비서 AI Agent</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f0f2f5;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 720px;
+      height: 100vh;
+      max-height: 860px;
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.1);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Header */
+    .header {
+      background: #4f46e5;
+      color: #fff;
+      padding: 18px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .header-icon {
+      width: 40px;
+      height: 40px;
+      background: rgba(255,255,255,0.2);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+    }
+
+    .header h1 {
+      font-size: 17px;
+      font-weight: 600;
+    }
+
+    .header p {
+      font-size: 12px;
+      opacity: 0.8;
+      margin-top: 2px;
+    }
+
+    .btn-new {
+      background: rgba(255,255,255,0.2);
+      border: none;
+      color: #fff;
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .btn-new:hover { background: rgba(255,255,255,0.32); }
+
+    /* Chat area */
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .messages::-webkit-scrollbar { width: 6px; }
+    .messages::-webkit-scrollbar-thumb { background: #ddd; border-radius: 3px; }
+
+    /* Welcome */
+    .welcome {
+      text-align: center;
+      padding: 40px 20px;
+      color: #888;
+    }
+    .welcome .icon { font-size: 48px; margin-bottom: 12px; }
+    .welcome h2 { font-size: 18px; color: #444; margin-bottom: 8px; }
+    .welcome p { font-size: 14px; line-height: 1.6; }
+    .suggestions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      margin-top: 20px;
+    }
+    .suggestion {
+      background: #f3f0ff;
+      color: #4f46e5;
+      border: 1px solid #d9d6fe;
+      border-radius: 20px;
+      padding: 8px 16px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .suggestion:hover { background: #ede9fe; }
+
+    /* Message bubbles */
+    .message {
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+      max-width: 82%;
+    }
+    .message.user { align-self: flex-end; flex-direction: row-reverse; }
+    .message.assistant { align-self: flex-start; }
+
+    .avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      flex-shrink: 0;
+    }
+    .message.assistant .avatar { background: #ede9fe; }
+    .message.user .avatar { background: #4f46e5; }
+
+    .bubble {
+      padding: 12px 16px;
+      border-radius: 16px;
+      font-size: 14px;
+      line-height: 1.65;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .message.assistant .bubble {
+      background: #f5f5f5;
+      color: #222;
+      border-bottom-left-radius: 4px;
+    }
+    .message.user .bubble {
+      background: #4f46e5;
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+
+    .time {
+      font-size: 11px;
+      color: #bbb;
+      margin-top: 4px;
+      text-align: right;
+    }
+    .message.assistant .time { text-align: left; }
+
+    /* Typing indicator */
+    .typing .bubble {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+      padding: 14px 18px;
+    }
+    .dot {
+      width: 7px; height: 7px;
+      background: #aaa;
+      border-radius: 50%;
+      animation: bounce 1.2s infinite;
+    }
+    .dot:nth-child(2) { animation-delay: 0.2s; }
+    .dot:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes bounce {
+      0%, 60%, 100% { transform: translateY(0); }
+      30% { transform: translateY(-6px); }
+    }
+
+    /* Input area */
+    .input-area {
+      border-top: 1px solid #eee;
+      padding: 16px 20px;
+      display: flex;
+      gap: 10px;
+      flex-shrink: 0;
+      background: #fff;
+    }
+
+    textarea {
+      flex: 1;
+      border: 1.5px solid #e0e0e0;
+      border-radius: 12px;
+      padding: 12px 16px;
+      font-size: 14px;
+      font-family: inherit;
+      resize: none;
+      outline: none;
+      min-height: 48px;
+      max-height: 120px;
+      line-height: 1.5;
+      transition: border-color 0.2s;
+    }
+    textarea:focus { border-color: #4f46e5; }
+
+    .btn-send {
+      width: 48px;
+      height: 48px;
+      background: #4f46e5;
+      border: none;
+      border-radius: 12px;
+      color: #fff;
+      font-size: 20px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.2s, transform 0.1s;
+      flex-shrink: 0;
+    }
+    .btn-send:hover { background: #4338ca; }
+    .btn-send:active { transform: scale(0.95); }
+    .btn-send:disabled { background: #c7c7c7; cursor: not-allowed; transform: none; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <div class="header-left">
+      <div class="header-icon">🔮</div>
+      <div>
+        <h1>일정 참고 비서</h1>
+      </div>
+    </div>
+    <button class="btn-new" onclick="newChat()">새 대화</button>
+  </div>
+
+  <div class="messages" id="messages">
+    <div class="welcome" id="welcome">
+      <div class="icon">🗓️</div>
+      <h2>안녕하세요! 오늘 일정을 알려주세요.</h2>
+      <div class="suggestions">
+        <div class="suggestion" onclick="sendSuggestion(this)">오늘 2시에 강남역 갈거야</div>
+        <div class="suggestion" onclick="sendSuggestion(this)">내일 오전에 홍대에서 미팅이 있어</div>
+        <div class="suggestion" onclick="sendSuggestion(this)">오늘 저녁에 한강 런닝할 예정이야</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="input-area">
+    <textarea
+      id="input"
+      placeholder="오늘 일정을 입력하세요. (Shift+Enter로 줄바꿈)"
+      rows="1"
+      onkeydown="handleKey(event)"
+      oninput="autoResize(this)"
+    ></textarea>
+    <button class="btn-send" id="sendBtn" onclick="sendMessage()">
+      ➤
+    </button>
+  </div>
+</div>
+
+<script>
+  // 초기 세션 ID는 null로 시작해서 새 대화마다 초기화됩니다.
+  let sessionId = null;
+
+  function newChat() {
+    // 새로운 대화를 시작하면 세션 ID를 초기화하고 첫 화면으로 돌아갑니다.
+    sessionId = null;
+    const messages = document.getElementById('messages');
+    messages.innerHTML = `
+      <div class="welcome" id="welcome">
+        <div class="icon">🗓️</div>
+        <h2>안녕하세요! 오늘 일정을 알려주세요.</h2>
+        <div class="suggestions">
+          <div class="suggestion" onclick="sendSuggestion(this)">오늘 2시에 강남역 갈거야</div>
+          <div class="suggestion" onclick="sendSuggestion(this)">내일 오전에 홍대에서 미팅이 있어</div>
+          <div class="suggestion" onclick="sendSuggestion(this)">오늘 저녁에 한강 런닝할 예정이야</div>
+        </div>
+      </div>`;
+  }
+
+  function sendSuggestion(el) {
+    document.getElementById('input').value = el.textContent;
+    sendMessage();
+  }
+
+  function handleKey(e) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      sendMessage();
+    }
+  }
+
+  function autoResize(el) {
+    el.style.height = 'auto';
+    el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+  }
+
+  function now() {
+    return new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+  }
+
+  function appendMessage(role, text) {
+    const welcome = document.getElementById('welcome');
+    if (welcome) welcome.remove();
+
+    const messages = document.getElementById('messages');
+    const div = document.createElement('div');
+    div.className = `message ${role}`;
+
+    const avatar = role === 'assistant' ? '🔮' : '👤';
+    div.innerHTML = `
+      <div class="avatar">${avatar}</div>
+      <div>
+        <div class="bubble">${escapeHtml(text)}</div>
+        <div class="time">${now()}</div>
+      </div>`;
+    messages.appendChild(div);
+    messages.scrollTop = messages.scrollHeight;
+    return div;
+  }
+
+  function showTyping() {
+    const welcome = document.getElementById('welcome');
+    if (welcome) welcome.remove();
+
+    const messages = document.getElementById('messages');
+    const div = document.createElement('div');
+    div.className = 'message assistant typing';
+    div.id = 'typing';
+    div.innerHTML = `
+      <div class="avatar">🤖</div>
+      <div class="bubble">
+        <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+      </div>`;
+    messages.appendChild(div);
+    messages.scrollTop = messages.scrollHeight;
+  }
+
+  function removeTyping() {
+    const el = document.getElementById('typing');
+    if (el) el.remove();
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  async function sendMessage() {
+    const input = document.getElementById('input');
+    const text = input.value.trim();
+    if (!text) return;
+
+    const sendBtn = document.getElementById('sendBtn');
+    sendBtn.disabled = true;
+    input.value = '';
+    input.style.height = 'auto';
+
+    appendMessage('user', text);
+    showTyping();
+
+    try {
+      const res = await fetch('/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: text, session_id: sessionId }),
+      });
+
+      if (!res.ok) throw new Error(`서버 오류 (${res.status})`);
+
+      const data = await res.json();
+      sessionId = data.session_id;
+      removeTyping();
+      appendMessage('assistant', data.response);
+    } catch (err) {
+      removeTyping();
+      appendMessage('assistant', `오류가 발생했습니다: ${err.message}`);
+    } finally {
+      sendBtn.disabled = false;
+      input.focus();
+    }
+  }
+</script>
+</body>
+</html>
